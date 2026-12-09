@@ -55,15 +55,20 @@ it('renders Year-End annual-first upgrade card with clear price discount badge, 
   expect(link?.textContent).toContain('开通年付享 4 折');
   const url = new URL(link!.href);
   expect(url.searchParams.get('od_entry_source')).toBe('header_pricing');
-  expect(url.searchParams.get('od_campaign_id')).toBe('black_friday_2026');
+  expect(url.searchParams.get('od_campaign_id')).toBe('year_end_2026');
 
   await act(async () => {
     link!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
   });
-  expect(trackMotion).toHaveBeenCalledTimes(1);
-  const [eventName, props] = vi.mocked(trackMotion).mock.calls[0];
-  expect(eventName).toBe('ui_click');
-  expect(validProperties(studioEvents, eventName, props as Record<string, unknown>)).toBe(true);
+  const calls = vi.mocked(trackMotion).mock.calls;
+  for (const [eventName, props] of calls) expect(validProperties(studioEvents, eventName, props as Record<string, unknown>)).toBe(true);
+  // Touchpoint 04: one exposure on mount, one Pricing click, both split by touchpoint and the annual-first offer.
+  expect(calls.filter(([name]) => name === 'surface_view')).toEqual([
+    ['surface_view', expect.objectContaining({ area: 'sidebar', element: 'upgrade', touchpoint_id: 'ye_04', billing_cycle: 'yearly', campaign_id: 'year_end_2026' })],
+  ]);
+  const clicks = calls.filter(([name]) => name === 'ui_click');
+  expect(clicks).toHaveLength(1);
+  expect(clicks[0][1]).toMatchObject({ area: 'sidebar', element: 'open_pricing', touchpoint_id: 'ye_04', billing_cycle: 'yearly', hook_id: 'header_pricing' });
 });
 
 it('renders standard annual pricing card outside the campaign window', async () => {
@@ -155,7 +160,8 @@ it('collapses into a single-row bar and expands back while persisting preference
   await act(async () => {
     compactLink!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
   });
-  expect(trackMotion).toHaveBeenCalledTimes(1);
+  const clicks = () => vi.mocked(trackMotion).mock.calls.filter(([name]) => name === 'ui_click').map(([, props]) => props as { element: string });
+  expect(clicks().map(props => props.element)).toEqual(['open_pricing']);
 
   const expandBtn = container.querySelector('button[aria-expanded="false"]') as HTMLButtonElement | null;
   expect(expandBtn).toBeTruthy();
@@ -166,4 +172,5 @@ it('collapses into a single-row bar and expands back while persisting preference
   expect(container.querySelector('section[data-collapsed="false"]')).toBeTruthy();
   expect(container.querySelectorAll('li').length).toBe(3);
   expect(localStorage.getItem('openmotion.sidebar-upgrade.collapsed')).toBe('0');
+  expect(clicks().map(props => props.element)).toEqual(['open_pricing']);
 });

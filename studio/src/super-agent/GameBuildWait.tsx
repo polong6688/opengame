@@ -9,6 +9,7 @@ import { RemixIcon } from '../icons/RemixIcons';
 import { useAccountSummary } from '../motion/AccountSettings';
 import { campaignPricingUrl, newCampaignEntryId, pricingLinkTargetProps, useBlackFridayActive } from '../motion/campaignAttribution';
 import { routeUpgradeClick } from '../motion/upgradeRouting';
+import { interactionMethod, reportYearEndClick, reportYearEndView, useYearEndExposure, yearEndExposureKey, yearEndFields } from '../motion/yearEndTracking';
 import { isUltraPlanTier } from '../motion/yearEndFlagships';
 import guideHandUrl from '../motion/game/art/guide-hand.webp';
 import './gameBuildWait.css';
@@ -113,6 +114,7 @@ export function GameBuildWaitStage({
   followKey,
   onPlayWhileWaiting,
   onEnableNotifications,
+  onCheckout,
 }: {
   startedAt: number | null;
   /** This build; once the player went to play from it, coming back shows the button without the tap hint. */
@@ -120,6 +122,8 @@ export function GameBuildWaitStage({
   /** Absent when there is no community game to offer (outside Game mode). */
   onPlayWhileWaiting?: () => void;
   onEnableNotifications?: () => void;
+  /** Arms the checkout-return refresh in a parent that outlives the build (this stage unmounts when it finishes). */
+  onCheckout?: (entryId: string) => void;
 }) {
   const { locale, t } = useI18n();
   const campaign = useBlackFridayActive();
@@ -127,10 +131,21 @@ export function GameBuildWaitStage({
   const [campaignEntryId, setCampaignEntryId] = useState(newCampaignEntryId);
   const showYearEndStrip = campaign && !(account?.state === 'signed-in' && isUltraPlanTier(account.plan));
   const yearEndHref = campaignPricingUrl(locale, 'openmotion_header_pricing', campaignEntryId, { studioId: 'game', modality: 'all' });
+  // Touchpoint 09: the speed-up strip while a game builds. "Play games while you wait" keeps its own game_build_wait click.
+  const yearEnd = yearEndFields('ye_09', { account, campaign, targetInterval: 'year' });
+  useYearEndExposure(showYearEndStrip, yearEndExposureKey(yearEnd, String(followKey?.artifactId ?? '')), () =>
+    reportYearEndView('creative_studio', 'game_build_wait', 'upgrade', { ...yearEnd, hook_id: 'header_pricing', entry_id: campaignEntryId, studio_id: 'game' }));
   const openYearEnd = (event: MouseEvent<HTMLAnchorElement>) => {
     const clickedId = campaignEntryId;
+    const method = interactionMethod(event);
     event.currentTarget.href = campaignPricingUrl(locale, 'openmotion_header_pricing', clickedId, { studioId: 'game', modality: 'all' });
-    routeUpgradeClick(event, 'openmotion_header_pricing', clickedId, { context: { studioId: 'game', modality: 'all' } });
+    onCheckout?.(clickedId);
+    routeUpgradeClick(event, 'openmotion_header_pricing', clickedId, {
+      context: { studioId: 'game', modality: 'all' },
+      report: destination => reportYearEndClick('creative_studio', 'game_build_wait', 'open_pricing', {
+        ...yearEnd, hook_id: 'header_pricing', entry_id: clickedId, destination, interaction_method: method, studio_id: 'game',
+      }),
+    });
     window.setTimeout(() => setCampaignEntryId(newCampaignEntryId()), 0);
   };
   const now = useNow(startedAt !== null);

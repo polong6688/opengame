@@ -15,6 +15,12 @@ import type { ExploreFilters } from './workspacePageRouting';
  * placed in the address.
  */
 export const BLACK_FRIDAY_CAMPAIGN = 'black_friday_2026';
+/**
+ * Campaign id of the Year-End window below (`blackFridayActive`): the tracking `campaign_id` of touchpoints 02–12 and
+ * the other entries gated by that window, and the `od_campaign_id` their Pricing links carry. Event fields of entries
+ * gated by the Black Friday hero window keep `BLACK_FRIDAY_CAMPAIGN`.
+ */
+export const YEAR_END_CAMPAIGN = 'year_end_2026';
 
 /**
  * When the Year-End campaign shows: the banner, the Pricing badge, touchpoints 02–12, and the campaign fields on links
@@ -221,7 +227,7 @@ export function campaignPricingUrl(
       context?.studioId ?? defaultStudioForSource[source],
       context?.modality ?? 'all',
     ),
-    ...(campaign ? { od_campaign_id: BLACK_FRIDAY_CAMPAIGN } : {}),
+    ...(campaign ? { od_campaign_id: YEAR_END_CAMPAIGN } : {}),
     ...(gameId ? { game_id: gameId } : {}),
     ...(templateId ? { template_id: templateId } : {}),
   }).toString();
