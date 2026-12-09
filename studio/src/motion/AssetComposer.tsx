@@ -24,6 +24,7 @@ import {
   hasPendingGuestStudioAutoSubmit,
   savePersistedStudioDraft,
 } from './authRecoveryStore';
+import { useIsKnownCloudGuest } from '../utils/cloudRuntime';
 import { useAccountSummary } from './AccountSettings';
 import { AssetConversation } from './AssetConversation';
 import { AssetGenerationCard, creationKinds } from './AssetCreationVisuals';
@@ -72,7 +73,8 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
   const effectiveStudioId = studioId ?? 'assets';
   const cloudWeb = useCloudWebMode();
   const { account } = useAccountSummary({ eager: cloudWeb });
-  const hostedGuest = cloudWeb && (studio?.guestPreview || account?.state === 'signed-out');
+  const knownCloudGuest = useIsKnownCloudGuest();
+  const hostedGuest = cloudWeb && (knownCloudGuest || studio?.guestPreview || account?.state === 'signed-out');
   const scene = studio?.destination.scene;
   const imageWorkspace = studio?.destination.studio.id === 'design' && scene?.modality === 'image';
   const videoWorkspace = studio?.destination.studio.id === 'cinema' && scene?.modality === 'video';
@@ -541,13 +543,12 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
     if (!el) return;
     if (!isDock) {
       el.style.height = '';
-      el.style.overflowY = '';
       return;
     }
+    const scrollTop = el.scrollTop;
     el.style.height = 'auto';
-    const next = Math.min(Math.max(el.scrollHeight, 44), 124);
-    el.style.height = `${next}px`;
-    el.style.overflowY = el.scrollHeight > 124 ? 'auto' : 'hidden';
+    el.style.height = `${el.scrollHeight}px`;
+    el.scrollTop = scrollTop;
   }, [draft.prompt, isDock, dockCollapsed]);
   const promptInput: ComponentProps<'textarea'> = {
     id: promptId,
@@ -776,6 +777,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
       openEntitlementModal({
         mode: 'guest',
         hookId: 'studio_generate',
+        preferPopup: true,
         returnTo: currentReturnToPath(),
         attribution: { studioId: effectiveStudioId, modality: draft.modality },
         ...(canPersistAndAutoSubmit && autoSubmitDraftKey
