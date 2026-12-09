@@ -4,7 +4,14 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 
 const account = vi.hoisted(() => ({ state: 'signed-out' as string | null }));
-vi.mock('./AccountSettings', () => ({ useAccountSummary: () => ({ account: account.state === null ? null : { state: account.state }, error: false }) }));
+vi.mock('./AccountSettings', () => ({
+  useAccountSummary: () => ({ account: account.state === null ? null : { state: account.state }, error: false }),
+  useAccountSignIn: () => ({
+    state: { account: account.state === null ? null : { state: account.state }, error: false },
+    busy: false,
+    action: vi.fn(async () => {}),
+  }),
+}));
 vi.mock('./useMediaCatalog', () => ({ useMediaCatalog: () => ({ catalog: { models: [], status: { providers: [{ id: 'gemini', label: 'Gemini', available: false }] } }, failed: false, retry: () => {} }) }));
 vi.mock('./tracking', () => ({ trackMotion: vi.fn(async () => 'queued') }));
 import { ModelHub } from './ModelHub';
@@ -267,12 +274,26 @@ it('only mounts showcase card video playback on hover/focus and stops when leavi
   }
 });
 
-it('renders Nano Banana 3 and Happywan showcase hubs first with lightbox remix handoff and empty-state fallback', async () => {
+it('renders Nano Banana 3 and Happywan hubs first with remix handoff and empty-state fallback', async () => {
   const { modelHubs } = await import('./modelHubs');
   expect(modelHubs[0].id).toBe('nano-banana-3');
   expect(modelHubs[1].id).toBe('happywan');
 
-  for (const hubId of ['nano-banana-3', 'happywan'] as const) {
+  // Nano Banana 3 uses the dedicated interactive NanoBananaModelHubView.
+  container = document.createElement('div'); document.body.append(container);
+  root = createRoot(container);
+  await act(async () => root!.render(
+    <I18nProvider initialLocale="zh-CN">
+      <ModelHub id="nano-banana-3" onExplore={() => {}} onProvider={() => {}} onModel={() => {}} onUse={() => {}} onScene={vi.fn()} onSettings={() => {}} />
+    </I18nProvider>,
+  ));
+  expect(container.querySelector('h1')?.textContent).toContain('Nano Banana 3');
+  act(() => root!.unmount());
+  root = undefined;
+  container.remove();
+
+  // Happywan uses the showcase masonry hub with lightbox duration remix handoff and empty-state fallback.
+  for (const hubId of ['happywan'] as const) {
     const hub = findModelHub(hubId)!;
     expect(hub.cases!.length).toBeGreaterThan(0);
     container = document.createElement('div'); document.body.append(container);
