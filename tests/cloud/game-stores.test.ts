@@ -115,6 +115,24 @@ test('PostgreSQL game store: games per person, exactly-once receipts and one del
       } finally {
         await single.close();
       }
+
+      // A failed installIntent inside withDeliveryLock rolls back cleanly so another replica can take over (OPEND-6677).
+      const turnGameId = randomUUID();
+      const turnKey = 'c'.repeat(64);
+      await assert.rejects(
+        a.withDeliveryLock(turnGameId, async () => {
+          await a.installIntent(turnKey, { fingerprint: 'turn-fp', gameId: turnGameId, callerRequestId: 'req-fail' });
+          throw new Error('simulated Shelf failure');
+        }),
+        /simulated Shelf failure/,
+      );
+      assert.equal(await b.readIntent(turnKey), undefined, 'rolled-back intent leaves no pending receipt');
+      await b.withDeliveryLock(turnGameId, async () => {
+        const intent = await b.installIntent(turnKey, { fingerprint: 'turn-fp', gameId: turnGameId, callerRequestId: 'req-ok' });
+        await b.complete(turnKey, { ...intent, attemptId: 'att-1' }, { id: turnGameId, title: 'Recovered' }, '/unused');
+      });
+      assert.equal((await a.readCompletion(turnKey))?.callerRequestId, 'req-ok');
+      assert.equal((await a.read(turnGameId))?.title, 'Recovered');
     } finally {
       await handle.close();
     }
